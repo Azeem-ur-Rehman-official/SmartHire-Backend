@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  RECRUITER
+  APPLICANT
+}
+
+enum JobStatus {
+  OPEN
+  CLOSED
+}
+
+enum ProcessingState {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ApplicationStatus {
+  PENDING
+  SHORTLISTED
+  ON_HOLD
+  REJECTED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         UserRole      @default(APPLICANT)
+  createdAt    DateTime      @default(now())
+  jobs         Job[]         @relation("RecruiterJobs")
+  applications Application[] @relation("ApplicantApplications")
+}
+
+model Job {
+  id                 String        @id @default(cuid())
+  recruiterId        String
+  recruiter          User          @relation("RecruiterJobs", fields: [recruiterId], references: [id], onDelete: Cascade)
+  title              String
+  description        String        @db.Text
+  requiredSkills     String[]
+  minExperienceYears Int
+  status             JobStatus     @default(OPEN)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  applications       Application[]
+
+  @@index([recruiterId])
+  @@index([status])
+}
+
+model Application {
+  id                 String            @id @default(cuid())
+  jobId              String
+  job                Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicantId        String
+  applicant          User              @relation("ApplicantApplications", fields: [applicantId], references: [id], onDelete: Cascade)
+  resumeStoragePath  String
+  originalFileName   String
+  extractedText      String            @default("") @db.Text
+  parsedData         Json?
+  matchScore         Int?
+  matchSummary       String?           @db.Text
+  strengths          String[]
+  missingSkills      String[]
+  resumeFeedback     Json?
+  interviewQuestions Json?
+  processingState    ProcessingState   @default(PROCESSING)
+  status             ApplicationStatus @default(PENDING)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([jobId, applicantId])
+  @@index([jobId, matchScore])
+  @@index([applicantId])
+  @@index([status])
+  @@index([createdAt])
+}
